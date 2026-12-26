@@ -10,6 +10,12 @@
   },
   "headers": [
     {
+      "source": "/((?!api/|audio/|assets/|src/assets/).*)",
+      "headers": [
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }
+      ]
+    },
+    {
       "source": "/audio/(.*)\\.mp3",
       "headers": [
         { "key": "Content-Type", "value": "audio/mpeg" },

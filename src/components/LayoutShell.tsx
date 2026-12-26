@@ -20,7 +20,7 @@ import {
   Quote,
 } from 'lucide-react';
 import { useUmmah, type NavSection } from '../context/UmmahContext';
-import { getHijriDateInfo } from '../data/prayerAndHijri';
+import { useLocalDateInfo } from '../hooks/useLocalDateInfo';
 import { SECTION_BACKGROUNDS } from '../data/sectionBackgrounds';
 import { TawheedFingerMark } from './GeometricMotifs';
 
@@ -55,7 +55,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   } = useUmmah();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const hijri = getHijriDateInfo();
+  const { hijri } = useLocalDateInfo();
   const activeBackground = SECTION_BACKGROUNDS[activeSection] ?? SECTION_BACKGROUNDS.home;
 
   const navigate = (section: NavSection) => {

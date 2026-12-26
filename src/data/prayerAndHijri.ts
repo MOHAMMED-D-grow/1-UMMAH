@@ -19,43 +19,72 @@ export function getQiblaDirection(
 }
 
 export function getHijriDateInfo(date = new Date()) {
+  const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+
+  let gregorian: string;
   try {
-    const formatted = new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', {
-      day: 'numeric',
+    const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    gregorian = new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      year: 'numeric',
       month: 'long',
-      year: 'numeric',
-    }).format(date);
-
-    const parts = new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', {
       day: 'numeric',
-      month: 'numeric',
-      year: 'numeric',
-    }).formatToParts(date);
-
-    const monthNumber = Number(parts.find((p) => p.type === 'month')?.value || 1);
-    const dayNumber = Number(parts.find((p) => p.type === 'day')?.value || 1);
-
-    return {
-      formatted,
-      monthNumber,
-      dayNumber,
-      isRamadan: monthNumber === 9,
-      gregorian: date.toLocaleDateString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }),
-    };
+      ...(localTimeZone ? { timeZone: localTimeZone } : {}),
+    }).format(safeDate);
   } catch {
-    return {
-      formatted: 'Islamic Calendar (Umm al-Qura)',
-      monthNumber: 1,
-      dayNumber: 1,
-      isRamadan: false,
-      gregorian: date.toDateString(),
-    };
+    gregorian = safeDate.toDateString();
   }
+
+  const hijriLocales = [
+    'en-TN-u-ca-islamic-umalqura',
+    'en-u-ca-islamic-umalqura',
+    'en-u-ca-islamic',
+  ];
+
+  for (const locale of hijriLocales) {
+    try {
+      const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const tzOpt = localTimeZone ? { timeZone: localTimeZone } : {};
+      const formatted = new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        ...tzOpt,
+      }).format(safeDate);
+
+      if (!formatted || !/\d/.test(formatted)) {
+        continue;
+      }
+
+      const parts = new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric',
+        ...tzOpt,
+      }).formatToParts(safeDate);
+
+      const monthNumber = Number(parts.find((p) => p.type === 'month')?.value || 1);
+      const dayNumber = Number(parts.find((p) => p.type === 'day')?.value || 1);
+
+      return {
+        formatted,
+        monthNumber: Number.isFinite(monthNumber) ? monthNumber : 1,
+        dayNumber: Number.isFinite(dayNumber) ? dayNumber : 1,
+        isRamadan: monthNumber === 9,
+        gregorian,
+      };
+    } catch {
+      // Try next supported Islamic calendar locale
+    }
+  }
+
+  return {
+    formatted: 'Islamic Calendar (Umm al-Qura)',
+    monthNumber: 1,
+    dayNumber: 1,
+    isRamadan: false,
+    gregorian,
+  };
 }
 
 export const HIJRI_MONTHS = [

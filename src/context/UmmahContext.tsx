@@ -1,6 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from 'firebase/auth';
-import { auth, googleAuthProvider } from '../lib/firebase';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import { auth, googleAuthProvider, isFirebaseConfigured } from '../lib/firebase';
 import type { DailyWorshipDay, FavouriteVerseRecord, MemorizedSurahRecord } from '../db/schema';
 
 export type NavSection =
@@ -107,6 +114,43 @@ function loadLocal<T>(key: string, fallback: T): T {
   }
 }
 
+function getFriendlyAuthError(err: unknown): string {
+  const code =
+    typeof (err as { code?: unknown })?.code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  const hostname =
+    typeof window !== 'undefined' && window.location?.hostname
+      ? window.location.hostname
+      : 'this domain';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Google Sign-In is not yet authorized for ${hostname}. Please add ${hostname} under Firebase Console → Authentication → Settings → Authorized domains.`;
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google Sign-In window. Please allow pop-ups for this site and try again.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in was cancelled before finishing. Please try again whenever you are ready.';
+    case 'auth/network-request-failed':
+      return 'Unable to reach Google Sign-In. Please check your internet connection and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In is not currently enabled for this project. Please enable the Google provider in Firebase Authentication.';
+    case 'auth/invalid-api-key':
+    case 'auth/app-not-authorized':
+    case 'auth/invalid-credential':
+      return 'Firebase Authentication settings could not be verified. Please check the project configuration.';
+    case 'auth/too-many-requests':
+      return 'Too many sign-in attempts were made. Please wait a moment and try again.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method.';
+    case 'auth/web-storage-unsupported':
+      return 'Your browser is blocking storage required for sign-in. Please enable cookies or site storage and try again.';
+    default:
+      return 'Google Sign-In could not be completed right now. Please try again in a moment.';
+  }
+}
+
 export function UmmahProvider({ children }: { children: React.ReactNode }) {
   const [activeSection, setActiveSection] = useState<NavSection>('home');
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -165,7 +209,24 @@ export function UmmahProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Listen to Firebase Auth state & load persisted PostgreSQL profile/progress
+  // Handle returning signInWithRedirect results gracefully
+  useEffect(() => {
+    let active = true;
+    getRedirectResult(auth)
+      .then((result) => {
+        if (!active || !result?.user) return;
+        setAuthError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setAuthError(getFriendlyAuthError(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Listen to Firebase Auth state & load persisted PostgreSQL profile/progress when backend API is available
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
@@ -174,18 +235,19 @@ export function UmmahProvider({ children }: { children: React.ReactNode }) {
         setSyncStatus('local');
         return;
       }
+      setAuthError(null);
       try {
         setSyncStatus('syncing');
         const token = await user.getIdToken();
         const res = await fetch('/api/user/me', {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (!res.ok) throw new Error('Could not sync profile');
         const contentType = (res.headers.get('content-type') || '').toLowerCase();
-        if (!contentType.includes('application/json')) {
+        if (res.status === 404 || !contentType.includes('application/json')) {
           setSyncStatus('local');
           return;
         }
+        if (!res.ok) throw new Error('Could not sync profile');
         const data = await res.json();
         if (data.user) {
           setPreferences((prev) => ({
@@ -222,7 +284,7 @@ export function UmmahProvider({ children }: { children: React.ReactNode }) {
         setSyncStatus('synced');
       } catch (err) {
         console.error('Failed to load cloud user profile:', err);
-        setSyncStatus('error');
+        setSyncStatus('local');
       }
     });
     return () => unsub();
@@ -230,16 +292,41 @@ export function UmmahProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
+    if (!isFirebaseConfigured) {
+      setAuthError('Google Sign-In is not configured yet. Please check Firebase environment settings.');
+      return;
+    }
     try {
       await signInWithPopup(auth, googleAuthProvider);
-    } catch (err: any) {
-      setAuthError(err?.message || 'Google Sign-In could not be completed.');
+    } catch (err: unknown) {
+      const code =
+        typeof (err as { code?: unknown })?.code === 'string'
+          ? (err as { code: string }).code
+          : '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        try {
+          await signInWithRedirect(auth, googleAuthProvider);
+          return;
+        } catch (redirectErr) {
+          setAuthError(getFriendlyAuthError(redirectErr));
+          return;
+        }
+      }
+      setAuthError(getFriendlyAuthError(err));
     }
   }, []);
 
   const signOutUser = useCallback(async () => {
-    await signOut(auth);
-    setSyncStatus('local');
+    setAuthError(null);
+    try {
+      await signOut(auth);
+      setSyncStatus('local');
+    } catch {
+      setAuthError('Unable to sign out right now. Please refresh the page and try again.');
+    }
   }, []);
 
   const updatePreferences = useCallback(async (patch: Partial<UserPreferences>) => {
@@ -265,10 +352,15 @@ export function UmmahProvider({ children }: { children: React.ReactNode }) {
           },
           body: JSON.stringify(patch),
         });
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.status === 404 || !contentType.includes('application/json')) {
+          setSyncStatus('local');
+          return;
+        }
         if (!res.ok) throw new Error('Sync failed');
         setSyncStatus('synced');
       } catch {
-        setSyncStatus('error');
+        setSyncStatus('local');
       }
     }
   }, []);
@@ -305,10 +397,15 @@ export function UmmahProvider({ children }: { children: React.ReactNode }) {
           },
           body: JSON.stringify(toSend),
         });
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.status === 404 || !contentType.includes('application/json')) {
+          setSyncStatus('local');
+          return;
+        }
         if (!res.ok) throw new Error('Sync failed');
         setSyncStatus('synced');
       } catch {
-        setSyncStatus('error');
+        setSyncStatus('local');
       }
     }, 900);
   }, []);

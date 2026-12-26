@@ -12,8 +12,8 @@ import { useUmmah } from '../context/UmmahContext';
 import {
   DAILY_AUTHENTIC_HADITH,
   DAILY_ROTATING_AYAHS,
-  getHijriDateInfo,
 } from '../data/prayerAndHijri';
+import { useLocalDateInfo } from '../hooks/useLocalDateInfo';
 import { AYAH_FOR_EVERY_MOMENT, DUAS_LIBRARY } from '../data/duasAndWisdom';
 import { KNOWLEDGE_TOPICS } from '../data/islamicKnowledge';
 import { EightPointStar, ResilientImage } from './GeometricMotifs';
@@ -22,8 +22,7 @@ export function HomeDashboard() {
   const { preferences, progress, setActiveSection, openSurahAt, firebaseUser } = useUmmah();
   const [showRamadanPreview, setShowRamadanPreview] = useState(false);
 
-  const today = new Date();
-  const hijri = getHijriDateInfo(today);
+  const { today, hijri } = useLocalDateInfo();
 
   const daySeed = today.getDate() + today.getMonth() * 31;
   const todaysAyah = DAILY_ROTATING_AYAHS[daySeed % DAILY_ROTATING_AYAHS.length];
@@ -43,6 +42,8 @@ export function HomeDashboard() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#C6A45C]">
                 <span>Assalamu Alaikum, {greetingName}</span>
+                <span aria-hidden="true">·</span>
+                <span>{hijri.gregorian}</span>
                 <span aria-hidden="true">·</span>
                 <span>{hijri.formatted}</span>
               </div>

@@ -72,6 +72,8 @@ export function AccountSection() {
                   ? 'Cloud Synced'
                   : syncStatus === 'syncing'
                   ? 'Syncing...'
+                  : syncStatus === 'local'
+                  ? 'Signed In (Saved Locally)'
                   : 'Sync Issue'
                 : 'Guest Mode (Local Storage)'}
             </span>
