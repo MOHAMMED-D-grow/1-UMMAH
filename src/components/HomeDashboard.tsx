@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  BotMessageSquare,
   Compass,
   HeartHandshake,
   MoonStar,
-  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { useUmmah } from '../context/UmmahContext';
@@ -290,7 +290,7 @@ export function HomeDashboard() {
               onClick={() => setActiveSection('noor')}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#064E3B]/20 dark:border-[#C6A45C]/30 text-xs font-semibold hover:bg-[#EFEAE0] dark:hover:bg-[#053A2E] transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#C6A45C]" />
+              <BotMessageSquare className="w-3.5 h-3.5 text-[#C6A45C]" />
               <span>Ask Noor AI</span>
             </button>
           </div>
