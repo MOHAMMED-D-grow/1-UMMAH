@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, ShieldAlert, Sparkles } from 'lucide-react';
+import { BotMessageSquare, Send, ShieldAlert } from 'lucide-react';
 import { useUmmah } from '../context/UmmahContext';
 import { NoorMarkdown } from './NoorMarkdown';
 
@@ -79,7 +79,7 @@ export function NoorAISection() {
           <div>
             <p className="text-xs text-[#C6A45C]">Source-Grounded Islamic Research Companion</p>
             <h1 className="font-display text-3xl sm:text-4xl font-semibold mt-1 flex items-center gap-2.5">
-              <Sparkles className="w-7 h-7 text-[#C6A45C]" />
+              <BotMessageSquare className="w-7 h-7 text-[#C6A45C]" />
               <span>NOOR AI</span>
             </h1>
             <p className="text-sm text-[#D8E2DD] mt-2 max-w-2xl">

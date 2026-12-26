@@ -18,74 +18,32 @@ export function getQiblaDirection(
   return Math.round(Qibla(coords) * 10) / 10;
 }
 
-export function getHijriDateInfo(date = new Date()) {
-  const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+export const DEFAULT_HIJRI_TIMEZONE = 'Asia/Kolkata';
 
-  let gregorian: string;
-  try {
-    const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    gregorian = new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      ...(localTimeZone ? { timeZone: localTimeZone } : {}),
-    }).format(safeDate);
-  } catch {
-    gregorian = safeDate.toDateString();
-  }
+const GREGORIAN_WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
 
-  const hijriLocales = [
-    'en-TN-u-ca-islamic-umalqura',
-    'en-u-ca-islamic-umalqura',
-    'en-u-ca-islamic',
-  ];
-
-  for (const locale of hijriLocales) {
-    try {
-      const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const tzOpt = localTimeZone ? { timeZone: localTimeZone } : {};
-      const formatted = new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        ...tzOpt,
-      }).format(safeDate);
-
-      if (!formatted || !/\d/.test(formatted)) {
-        continue;
-      }
-
-      const parts = new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'numeric',
-        year: 'numeric',
-        ...tzOpt,
-      }).formatToParts(safeDate);
-
-      const monthNumber = Number(parts.find((p) => p.type === 'month')?.value || 1);
-      const dayNumber = Number(parts.find((p) => p.type === 'day')?.value || 1);
-
-      return {
-        formatted,
-        monthNumber: Number.isFinite(monthNumber) ? monthNumber : 1,
-        dayNumber: Number.isFinite(dayNumber) ? dayNumber : 1,
-        isRamadan: monthNumber === 9,
-        gregorian,
-      };
-    } catch {
-      // Try next supported Islamic calendar locale
-    }
-  }
-
-  return {
-    formatted: 'Islamic Calendar (Umm al-Qura)',
-    monthNumber: 1,
-    dayNumber: 1,
-    isRamadan: false,
-    gregorian,
-  };
-}
+const GREGORIAN_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 
 export const HIJRI_MONTHS = [
   { number: 1, name: 'Muharram', arabic: 'مُحَرَّم', significance: 'Sacred month; 1st Muharram marks the Hijri New Year; 10th is Ashura.' },
@@ -101,6 +59,187 @@ export const HIJRI_MONTHS = [
   { number: 11, name: 'Dhu al-Qi\'dah', arabic: 'ذُو القَعْدَة', significance: 'One of the four sacred months; preparation for Hajj pilgrimage.' },
   { number: 12, name: 'Dhu al-Hijjah', arabic: 'ذُو الحِجَّة', significance: 'Sacred month of Hajj; 9th is Day of Arafah, 10th is Eid al-Adha.' },
 ];
+
+// Official Umm al-Qura month-length bitmasks for Hijri years 1440–1470 AH (Sep 2018 – Sep 2048 CE)
+// Bit (m - 1) = 1 indicates a 30-day month; 0 indicates a 29-day month.
+const UMM_AL_QURA_START_YEAR = 1440;
+const UMM_AL_QURA_EPOCH_JD = 2458373; // Julian Day of 1 Muharram 1440 AH
+const UMM_AL_QURA_MONTH_MASKS = [
+  698, 1461, 1450, 3413, 2714, 2350, 622, 1373, 2778, 1748,
+  1701, 2855, 2637, 1197, 1389, 2906, 1876, 3913, 3730, 3366,
+  2646, 854, 1717, 2986, 2962, 2853, 1675, 2715, 1370, 2778,
+  1460,
+] as const;
+
+function parseAsciiDigits(value: string | undefined): number {
+  if (!value) return Number.NaN;
+  const normalized = value
+    .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (ch) => String(ch.charCodeAt(0) - 0x06F0))
+    .replace(/[^\d]/g, '');
+  return normalized ? Number(normalized) : Number.NaN;
+}
+
+function gregorianToJulianDay(year: number, month: number, day: number): number {
+  const a = Math.floor((14 - month) / 12);
+  const y = year + 4800 - a;
+  const m = month + 12 * a - 3;
+  return (
+    day +
+    Math.floor((153 * m + 2) / 5) +
+    365 * y +
+    Math.floor(y / 4) -
+    Math.floor(y / 100) +
+    Math.floor(y / 400) -
+    32045
+  );
+}
+
+function getGregorianPartsInKolkata(date: Date): { year: number; month: number; day: number } {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: DEFAULT_HIJRI_TIMEZONE,
+      calendar: 'gregory',
+      numberingSystem: 'latn',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(date);
+
+    const year = parseAsciiDigits(parts.find((p) => p.type === 'year')?.value);
+    const month = parseAsciiDigits(parts.find((p) => p.type === 'month')?.value);
+    const day = parseAsciiDigits(parts.find((p) => p.type === 'day')?.value);
+
+    if (
+      Number.isInteger(year) &&
+      Number.isInteger(month) &&
+      month >= 1 &&
+      month <= 12 &&
+      Number.isInteger(day) &&
+      day >= 1 &&
+      day <= 31
+    ) {
+      return { year, month, day };
+    }
+  } catch {
+    // Fall back to fixed IST offset (Asia/Kolkata is UTC+05:30 with no DST)
+  }
+
+  const istDate = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  return {
+    year: istDate.getUTCFullYear(),
+    month: istDate.getUTCMonth() + 1,
+    day: istDate.getUTCDate(),
+  };
+}
+
+function convertJdToUmmAlQura(jd: number): { year: number; month: number; day: number } {
+  if (jd >= UMM_AL_QURA_EPOCH_JD) {
+    let cursor = UMM_AL_QURA_EPOCH_JD;
+    for (let i = 0; i < UMM_AL_QURA_MONTH_MASKS.length; i++) {
+      const year = UMM_AL_QURA_START_YEAR + i;
+      const mask = UMM_AL_QURA_MONTH_MASKS[i];
+      for (let month = 1; month <= 12; month++) {
+        const length = (mask & (1 << (month - 1))) !== 0 ? 30 : 29;
+        if (jd < cursor + length) {
+          return { year, month, day: jd - cursor + 1 };
+        }
+        cursor += length;
+      }
+    }
+  }
+
+  // Tabular Islamic fallback strictly for dates outside 1440–1470 AH (never Gregorian)
+  let l = jd - 1948440 + 10632;
+  const n = Math.floor((l - 1) / 10631);
+  l = l - 10631 * n + 354;
+  const j =
+    Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) +
+    Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+  l =
+    l -
+    Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) -
+    Math.floor(j / 16) * Math.floor((15238 * j) / 43) +
+    29;
+  const month = Math.floor((24 * l) / 709);
+  const day = l - Math.floor((709 * month) / 24);
+  const year = 30 * n + j - 30;
+  return { year, month, day };
+}
+
+function resolveHijriFromIntl(
+  date: Date
+): { year: number; month: number; day: number } | null {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
+      calendar: 'islamic-umalqura',
+      numberingSystem: 'latn',
+      timeZone: DEFAULT_HIJRI_TIMEZONE,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    });
+
+    // Reject silently substituted calendars (e.g. mobile WebKit/ICU falling back to gregory)
+    const resolvedCalendar = formatter.resolvedOptions().calendar?.toLowerCase();
+    if (resolvedCalendar !== 'islamic-umalqura') {
+      return null;
+    }
+
+    const parts = formatter.formatToParts(date);
+    const year = parseAsciiDigits(parts.find((p) => p.type === 'year')?.value);
+    const month = parseAsciiDigits(parts.find((p) => p.type === 'month')?.value);
+    const day = parseAsciiDigits(parts.find((p) => p.type === 'day')?.value);
+
+    if (
+      Number.isInteger(year) &&
+      year >= 1300 &&
+      year <= 1600 &&
+      Number.isInteger(month) &&
+      month >= 1 &&
+      month <= 12 &&
+      Number.isInteger(day) &&
+      day >= 1 &&
+      day <= 30
+    ) {
+      return { year, month, day };
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+export function getHijriDateInfo(date = new Date()) {
+  const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+  const greg = getGregorianPartsInKolkata(safeDate);
+  const jd = gregorianToJulianDay(greg.year, greg.month, greg.day);
+
+  const weekdayIndex = new Date(Date.UTC(greg.year, greg.month - 1, greg.day)).getUTCDay();
+  const gregorian = `${GREGORIAN_WEEKDAYS[weekdayIndex]}, ${GREGORIAN_MONTHS[greg.month - 1]} ${greg.day}, ${greg.year}`;
+  const dateKey = `${greg.year}-${String(greg.month).padStart(2, '0')}-${String(greg.day).padStart(2, '0')}`;
+
+  // Use verified Umm al-Qura calendar only (never trust device locale month names like "July" for month 7)
+  const hijriParts = resolveHijriFromIntl(safeDate) ?? convertJdToUmmAlQura(jd);
+  const monthInfo = HIJRI_MONTHS[hijriParts.month - 1] ?? HIJRI_MONTHS[0];
+  const formatted = `${monthInfo.name} ${hijriParts.day}, ${hijriParts.year} AH`;
+
+  return {
+    formatted,
+    monthName: monthInfo.name,
+    monthNumber: hijriParts.month,
+    dayNumber: hijriParts.day,
+    yearNumber: hijriParts.year,
+    isRamadan: hijriParts.month === 9,
+    gregorian,
+    gregorianYear: greg.year,
+    gregorianMonth: greg.month,
+    gregorianDay: greg.day,
+    dateKey,
+    timezone: DEFAULT_HIJRI_TIMEZONE,
+  };
+}
 
 export const DAILY_ROTATING_AYAHS = [
   {

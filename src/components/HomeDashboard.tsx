@@ -22,9 +22,9 @@ export function HomeDashboard() {
   const { preferences, progress, setActiveSection, openSurahAt, firebaseUser } = useUmmah();
   const [showRamadanPreview, setShowRamadanPreview] = useState(false);
 
-  const { today, hijri } = useLocalDateInfo();
+  const { hijri } = useLocalDateInfo();
 
-  const daySeed = today.getDate() + today.getMonth() * 31;
+  const daySeed = hijri.gregorianDay + (hijri.gregorianMonth - 1) * 31;
   const todaysAyah = DAILY_ROTATING_AYAHS[daySeed % DAILY_ROTATING_AYAHS.length];
   const todaysHadith = DAILY_AUTHENTIC_HADITH[daySeed % DAILY_AUTHENTIC_HADITH.length];
   const todaysDua = DUAS_LIBRARY[daySeed % DUAS_LIBRARY.length];
@@ -43,9 +43,9 @@ export function HomeDashboard() {
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#C6A45C]">
                 <span>Assalamu Alaikum, {greetingName}</span>
                 <span aria-hidden="true">·</span>
-                <span>{hijri.gregorian}</span>
+                <span className="font-semibold">{hijri.formatted}</span>
                 <span aria-hidden="true">·</span>
-                <span>{hijri.formatted}</span>
+                <span className="text-[#D8E2DD]/85">{hijri.gregorian}</span>
               </div>
 
               <h1 className="font-display text-3xl sm:text-5xl font-semibold leading-tight text-balance">

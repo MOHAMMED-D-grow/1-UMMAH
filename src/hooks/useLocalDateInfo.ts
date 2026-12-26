@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react';
 import { getHijriDateInfo } from '../data/prayerAndHijri';
 
-function getMsUntilNextLocalMidnight(now: Date): number {
-  const nextMidnight = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + 1,
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function getMsUntilNextKolkataMidnight(now: Date): number {
+  const istNowMs = now.getTime() + IST_OFFSET_MS;
+  const istDate = new Date(istNowMs);
+  const nextMidnightIstMs = Date.UTC(
+    istDate.getUTCFullYear(),
+    istDate.getUTCMonth(),
+    istDate.getUTCDate() + 1,
     0,
     0,
     1,
     0
   );
-  return Math.max(1000, nextMidnight.getTime() - now.getTime());
-}
-
-function getLocalDateKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  return Math.max(1000, nextMidnightIstMs - istNowMs);
 }
 
 export function useLocalDateInfo() {
@@ -28,7 +28,8 @@ export function useLocalDateInfo() {
 
     const syncIfChanged = () => {
       const now = new Date();
-      setToday((prev) => (getLocalDateKey(prev) === getLocalDateKey(now) ? prev : now));
+      const nextKey = getHijriDateInfo(now).dateKey;
+      setToday((prev) => (getHijriDateInfo(prev).dateKey === nextKey ? prev : now));
     };
 
     const scheduleMidnightRefresh = () => {
@@ -36,7 +37,7 @@ export function useLocalDateInfo() {
       timerId = window.setTimeout(() => {
         setToday(new Date());
         scheduleMidnightRefresh();
-      }, getMsUntilNextLocalMidnight(new Date()));
+      }, getMsUntilNextKolkataMidnight(new Date()));
     };
 
     const handleVisibilityChange = () => {
