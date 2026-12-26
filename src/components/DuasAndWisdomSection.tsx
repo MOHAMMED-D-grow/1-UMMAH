@@ -23,15 +23,23 @@ export function DuasSection() {
   const [search, setSearch] = useState('');
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playbackTokenRef = useRef(0);
 
   const stopPlayback = () => {
+    playbackTokenRef.current += 1;
     if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.onended = null;
-      audioRef.current.onerror = null;
+      const current = audioRef.current;
       audioRef.current = null;
+      current.onended = null;
+      current.onerror = null;
+      current.pause();
+      current.currentTime = 0;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      (window.speechSynthesis.speaking || window.speechSynthesis.pending)
+    ) {
       window.speechSynthesis.cancel();
     }
     setSpeakingId(null);
@@ -66,7 +74,8 @@ export function DuasSection() {
     updateProgress({ bookmarkedDuas: next });
   };
 
-  const fallbackSpeech = (id: string, arabic: string) => {
+  const fallbackSpeech = (id: string, arabic: string, token: number) => {
+    if (playbackTokenRef.current !== token) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       setSpeakingId(null);
       releaseAudioPlayback('duas');
@@ -79,15 +88,60 @@ export function DuasSection() {
     const arVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
     if (arVoice) utterance.voice = arVoice;
     utterance.onend = () => {
+      if (playbackTokenRef.current !== token) return;
       setSpeakingId(null);
       releaseAudioPlayback('duas');
     };
     utterance.onerror = () => {
+      if (playbackTokenRef.current !== token) return;
       setSpeakingId(null);
       releaseAudioPlayback('duas');
     };
     setSpeakingId(id);
     window.speechSynthesis.speak(utterance);
+  };
+
+  const playFromSources = (
+    id: string,
+    arabic: string,
+    sources: string[],
+    index: number,
+    token: number
+  ) => {
+    if (playbackTokenRef.current !== token) return;
+    if (index >= sources.length) {
+      fallbackSpeech(id, arabic, token);
+      return;
+    }
+
+    const audio = new Audio(sources[index]);
+    audio.preload = 'auto';
+    audioRef.current = audio;
+    setSpeakingId(id);
+
+    let failed = false;
+    const tryNext = () => {
+      if (failed || playbackTokenRef.current !== token || audioRef.current !== audio) return;
+      failed = true;
+      audio.onended = null;
+      audio.onerror = null;
+      audioRef.current = null;
+      playFromSources(id, arabic, sources, index + 1, token);
+    };
+
+    audio.onended = () => {
+      if (playbackTokenRef.current !== token || audioRef.current !== audio) return;
+      audioRef.current = null;
+      setSpeakingId(null);
+      releaseAudioPlayback('duas');
+    };
+    audio.onerror = tryNext;
+
+    audio.play().catch((err: any) => {
+      // AbortError happens when switching audio quickly; do not trigger fallback
+      if (err?.name === 'AbortError' || playbackTokenRef.current !== token) return;
+      tryNext();
+    });
   };
 
   const speakArabic = (id: string, arabic: string) => {
@@ -97,30 +151,13 @@ export function DuasSection() {
     }
     stopPlayback();
     claimAudioPlayback('duas', stopPlayback);
+    const token = playbackTokenRef.current;
 
-    const audio = new Audio(`/api/tts/arabic?text=${encodeURIComponent(arabic)}`);
-    audioRef.current = audio;
-    setSpeakingId(id);
-
-    audio.onended = () => {
-      if (audioRef.current === audio) {
-        audioRef.current = null;
-        setSpeakingId(null);
-        releaseAudioPlayback('duas');
-      }
-    };
-    audio.onerror = () => {
-      if (audioRef.current === audio) {
-        audioRef.current = null;
-        fallbackSpeech(id, arabic);
-      }
-    };
-    audio.play().catch(() => {
-      if (audioRef.current === audio) {
-        audioRef.current = null;
-        fallbackSpeech(id, arabic);
-      }
-    });
+    const sources = [
+      `/audio/duas/${encodeURIComponent(id)}.mp3`,
+      `/api/tts/arabic?text=${encodeURIComponent(arabic)}`,
+    ];
+    playFromSources(id, arabic, sources, 0, token);
   };
 
   return (
