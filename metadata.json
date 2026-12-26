@@ -1,0 +1,6 @@
+{
+  "name": "1 UMMAH",
+  "description": "1 UMMAH — Your Companion on the Path. An all-in-one Islamic digital platform for the Quran, prayer timings, Duas, Prophets, Islamic history, Zakat, and Noor AI.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

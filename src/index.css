@@ -1,0 +1,428 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #F8F5EC;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #EFEAE0;
+    --text-primary: #011F1A;
+    --text-secondary: #2D473F;
+    --accent-emerald: #064E3B;
+    --accent-forest: #022C22;
+    --accent-gold: #C6A45C;
+  }
+
+  .dark {
+    --bg-canvas: #011F1A;
+    --bg-surface: #022C22;
+    --bg-subtle: #053A2E;
+    --text-primary: #F8F5EC;
+    --text-secondary: #C5D1CC;
+    --accent-emerald: #064E3B;
+    --accent-forest: #022C22;
+    --accent-gold: #C6A45C;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-arabic {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  line-height: 2.25;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.islamic-geometric-bg {
+  background-image: url("data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23C6A45C' stroke-width='0.6' stroke-opacity='0.14'%3E%3Cpath d='M32 4L40 24L60 32L40 40L32 60L24 40L4 32L24 24Z'/%3E%3Crect x='14' y='14' width='36' height='36' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+.arch-clip {
+  border-top-left-radius: 9999px;
+  border-top-right-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Translucent glass cards & boxes over full-page slide backgrounds.
+   Explicitly excludes the interactive 3D WebGL viewport ([data-studio-viewer])
+   and standard form inputs/buttons so WebGL rendering and controls stay crisp.
+   ========================================================================== */
+:root:not(.dark) .page-glass-canvas :is(section, article, header, aside, div, button[class~="rounded-2xl"]):not([data-studio-viewer="true"]):not([data-studio-viewer="true"] *):is(
+  [class~="bg-[#FFFFFF]"],
+  [class~="bg-[#F8F5EC]"],
+  [class~="bg-[#EFEAE0]"],
+  [class~="bg-[#F4EFE4]"]
+) {
+  background-color: rgba(252, 250, 244, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-color: rgba(6, 78, 59, 0.22);
+  box-shadow: 0 8px 28px rgba(1, 31, 26, 0.07);
+}
+
+:root:not(.dark) .page-glass-canvas :is(section, article, header, aside, div):not([data-studio-viewer="true"]):not([data-studio-viewer="true"] *):is(
+  [class~="bg-[#022C22]"],
+  [class~="bg-[#021B16]"],
+  [class~="bg-[#064E3B]"],
+  [class~="bg-[#042A21]"],
+  [class~="bg-[#031F1A]"]
+) {
+  background-color: rgba(2, 42, 33, 0.66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-color: rgba(198, 164, 92, 0.36);
+  box-shadow: 0 10px 32px rgba(1, 22, 18, 0.18);
+  text-shadow: 0 1px 2px rgba(0, 12, 9, 0.45);
+}
+
+/* Strengthen text contrast inside light-mode transparent surfaces */
+:root:not(.dark) .page-glass-canvas :is([class~="bg-[#FFFFFF]"], [class~="bg-[#F8F5EC]"], [class~="bg-[#EFEAE0]"], [class~="bg-[#F4EFE4]"]):not([data-studio-viewer="true"] *) {
+  color: #011B16;
+}
+
+:root:not(.dark) .page-glass-canvas :is([class~="bg-[#FFFFFF]"], [class~="bg-[#F8F5EC]"], [class~="bg-[#EFEAE0]"], [class~="bg-[#F4EFE4]"]) [class~="text-[#2D473F]"],
+:root:not(.dark) .page-glass-canvas :is([class~="bg-[#FFFFFF]"], [class~="bg-[#F8F5EC]"], [class~="bg-[#EFEAE0]"], [class~="bg-[#F4EFE4]"]) [class~="text-[#39544C]"],
+:root:not(.dark) .page-glass-canvas :is([class~="bg-[#FFFFFF]"], [class~="bg-[#F8F5EC]"], [class~="bg-[#EFEAE0]"], [class~="bg-[#F4EFE4]"]) [class~="text-[#5A7269]"] {
+  color: #13312A;
+}
+
+:root:not(.dark) .page-glass-canvas :is(h1, h2, h3, p, span):not([class~="bg-[#022C22]"] *):not([class~="bg-[#021B16]"] *):not([class~="bg-[#064E3B]"] *):not([class~="bg-[#042A21]"] *):not([class~="bg-[#031F1A]"] *):not([data-studio-viewer="true"] *) {
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+/* Dark Mode transparent emerald glass surfaces */
+.dark .page-glass-canvas :is(section, article, header, aside, div, button[class~="rounded-2xl"]):not([data-studio-viewer="true"]):not([data-studio-viewer="true"] *):is(
+  [class~="dark:bg-[#022C22]"],
+  [class~="dark:bg-[#02261F]"],
+  [class~="dark:bg-[#02221C]"],
+  [class~="dark:bg-[#021B16]"],
+  [class~="dark:bg-[#011F1A]"],
+  [class~="dark:bg-[#053A2E]"],
+  [class~="dark:bg-[#052F27]"],
+  [class~="bg-[#022C22]"],
+  [class~="bg-[#021B16]"],
+  [class~="bg-[#064E3B]"],
+  [class~="bg-[#042A21]"],
+  [class~="bg-[#031F1A]"]
+) {
+  background-color: rgba(2, 34, 27, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-color: rgba(198, 164, 92, 0.3);
+  box-shadow: 0 10px 30px rgba(0, 10, 8, 0.24);
+}
+
+/* Strengthen text legibility inside dark-mode transparent surfaces */
+.dark .page-glass-canvas :is(h1, h2, h3, h4, p, li, label, span):not([data-studio-viewer="true"] *) {
+  text-shadow: 0 1px 2px rgba(0, 10, 8, 0.55);
+}
+
+.dark .page-glass-canvas :is([class~="dark:text-[#C5D1CC]"], [class~="text-[#D8E2DD]"], [class~="text-[#D4E0DB]"], [class~="text-[#C5D1CC]"]):not([data-studio-viewer="true"] *) {
+  color: #E3ECE8;
+}
+
+.dark .page-glass-canvas [class~="text-[#C6A45C]"]:not([data-studio-viewer="true"] *) {
+  color: #DFBF74;
+}
+
+/* Keep form inputs softly frosted and crisp across both modes */
+:root:not(.dark) .page-glass-canvas :is(input:not([type="range"]):not([type="checkbox"]), textarea, select):not([data-studio-viewer="true"] *) {
+  background-color: rgba(255, 255, 255, 0.78);
+  color: #011B16;
+}
+
+.dark .page-glass-canvas :is(input:not([type="range"]):not([type="checkbox"]), textarea, select):not([data-studio-viewer="true"] *) {
+  background-color: rgba(2, 30, 24, 0.74);
+  color: #F8F5EC;
+}
+
+/* Ensure subtle hover contrast lift on transparent cards */
+.page-glass-canvas button[class~="rounded-2xl"]:not([data-studio-viewer="true"] *):hover {
+  border-color: rgba(198, 164, 92, 0.65);
+}
+
+
+/* ==========================================================================
+   Cinematic Islamic Opening Sequence Animations
+   ========================================================================== */
+@keyframes ummah-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ummah-fade-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ummah-shimmer-rtl {
+  0% {
+    background-position: 180% center;
+  }
+  100% {
+    background-position: -80% center;
+  }
+}
+
+@keyframes ummah-halo-breathe {
+  0%, 100% {
+    opacity: 0.34;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  50% {
+    opacity: 0.58;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+@keyframes ummah-mandala-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ummah-logo-emerge {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(8px);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+.ummah-opening-calligraphy {
+  background: linear-gradient(
+    90deg,
+    #f6eedb 0%,
+    #e9cf89 28%,
+    #fff9e8 48%,
+    #c6a45c 64%,
+    #f6eedb 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    ummah-fade-up 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    ummah-shimmer-rtl 4.6s ease-in-out 0.35s infinite;
+  text-shadow: 0 0 38px rgba(198, 164, 92, 0.28);
+}
+
+.ummah-opening-translit {
+  animation: ummah-fade-up 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
+}
+
+.ummah-opening-meaning {
+  animation: ummah-fade-up 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both;
+}
+
+.ummah-opening-halo {
+  animation: ummah-halo-breathe 5.8s ease-in-out infinite;
+}
+
+.ummah-opening-mandala {
+  animation: ummah-mandala-spin 72s linear infinite;
+}
+
+.ummah-opening-logo {
+  animation: ummah-logo-emerge 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ummah-opening-prompt {
+  animation: ummah-fade-in 0.85s ease-out 0.4s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ummah-opening-calligraphy {
+    color: #f6eedb;
+    background: none;
+    animation: none;
+  }
+  .ummah-opening-translit,
+  .ummah-opening-meaning,
+  .ummah-opening-halo,
+  .ummah-opening-mandala,
+  .ummah-opening-logo,
+  .ummah-opening-prompt {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   Adhaan Audio Player Subtle Animations & Controls
+   ========================================================================== */
+@keyframes ummah-adhaan-halo-outer {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes ummah-adhaan-halo-inner {
+  0%, 100% {
+    opacity: 0.34;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes ummah-adhaan-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+.adhaan-halo-outer {
+  animation: ummah-adhaan-halo-outer 4.2s ease-in-out infinite;
+}
+
+.adhaan-halo-inner {
+  animation: ummah-adhaan-halo-inner 3.2s ease-in-out infinite;
+}
+
+.adhaan-bar-active {
+  transform-origin: center;
+  animation: ummah-adhaan-bar var(--bar-duration, 2.2s) ease-in-out var(--bar-delay, 0s) infinite;
+}
+
+.adhaan-bar-idle {
+  transform-origin: center;
+  transform: scaleY(0.22);
+  opacity: 0.32;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 280ms ease;
+}
+
+.adhaan-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.adhaan-range:focus-visible {
+  outline: 2px solid #C6A45C;
+  outline-offset: 4px;
+  border-radius: 9999px;
+}
+
+.adhaan-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.adhaan-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: #F6EEDB;
+  border: 2px solid #C6A45C;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.adhaan-range:hover::-webkit-slider-thumb,
+.adhaan-range:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+.adhaan-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.adhaan-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #F6EEDB;
+  border: 2px solid #C6A45C;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.adhaan-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.adhaan-range:disabled::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adhaan-halo-outer,
+  .adhaan-halo-inner,
+  .adhaan-bar-active {
+    animation: none;
+    opacity: 0.55;
+    transform: none;
+  }
+}
