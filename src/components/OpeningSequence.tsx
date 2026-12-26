@@ -1,9 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, ArrowRight } from 'lucide-react';
-import { EightPointStar, TawheedFingerMark } from './GeometricMotifs';
+import { Volume2, VolumeX, ArrowRight, RotateCcw } from 'lucide-react';
+import { TawheedFingerMark } from './GeometricMotifs';
+import { claimAudioPlayback, releaseAudioPlayback } from '../lib/audioCoordinator';
 
 const SESSION_KEY = 'one_ummah_opening_seen_v2';
-const BISMILLAH_AUDIO_URL = '/api/audio/bismillah';
+const BISMILLAH_AUDIO_SOURCES = [
+  '/audio/bismillah.mp3',
+  'https://everyayah.com/data/Alafasy_128kbps/001001.mp3',
+  'https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3',
+];
 
 type OpeningPhase = 'bismillah' | 'brand' | 'exit';
 
@@ -39,9 +44,9 @@ function markOpeningSeen(): void {
  * Full-screen cinematic Islamic opening sequence for 1 UMMAH.
  * - Plays once per browser session.
  * - Streams authentic Quranic recitation of Surah Al-Fatihah 1:1
- *   (Qari Mishary Rashid Alafasy via /api/audio/bismillah).
+ *   (Qari Mishary Rashid Alafasy bundled at /audio/bismillah.mp3 with HTTPS CDN fallbacks).
  * - Respects autoplay restrictions with a serene tap-to-enter prompt.
- * - Provides Mute/Unmute and Skip Intro controls at all times.
+ * - Provides Mute/Unmute, Replay, and Skip Intro controls.
  */
 export function OpeningSequence() {
   const [visible, setVisible] = useState<boolean>(() => shouldShowOpening());
@@ -49,14 +54,21 @@ export function OpeningSequence() {
   const [muted, setMuted] = useState(false);
   const [needsInteraction, setNeedsInteraction] = useState(false);
   const [audioStarted, setAudioStarted] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [recitationFinished, setRecitationFinished] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const sourceIndexRef = useRef(0);
+  const phaseRef = useRef<OpeningPhase>('bismillah');
   const phaseTimerRef = useRef<number | null>(null);
   const exitTimerRef = useRef<number | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
   const completedRef = useRef(false);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   const clearTimers = useCallback(() => {
     if (phaseTimerRef.current !== null) {
@@ -82,6 +94,7 @@ export function OpeningSequence() {
     } catch {
       // Ignore cleanup errors
     }
+    releaseAudioPlayback('opening');
   }, []);
 
   const finishIntro = useCallback(() => {
@@ -195,23 +208,58 @@ export function OpeningSequence() {
   useEffect(() => {
     if (!visible) return;
 
-    const audio = new Audio(BISMILLAH_AUDIO_URL);
+    sourceIndexRef.current = 0;
+    const audio = new Audio(BISMILLAH_AUDIO_SOURCES[0]);
     audio.preload = 'auto';
     audio.volume = 0.92;
     audio.muted = false;
     audioRef.current = audio;
 
+    const tryNextSourceOrFallback = () => {
+      const nextIdx = sourceIndexRef.current + 1;
+      if (nextIdx < BISMILLAH_AUDIO_SOURCES.length && !completedRef.current && phaseRef.current === 'bismillah') {
+        sourceIndexRef.current = nextIdx;
+        audio.src = BISMILLAH_AUDIO_SOURCES[nextIdx];
+        audio.load();
+        const retry = audio.play();
+        if (retry !== undefined) {
+          retry
+            .then(() => {
+              claimAudioPlayback('opening', stopAudio);
+              setAudioStarted(true);
+              setNeedsInteraction(false);
+              setAudioError(null);
+              if (fallbackTimerRef.current !== null) window.clearTimeout(fallbackTimerRef.current);
+              fallbackTimerRef.current = window.setTimeout(() => {
+                advanceToBrand();
+              }, 14000);
+            })
+            .catch((err) => {
+              if (err?.name === 'NotAllowedError') {
+                setNeedsInteraction(true);
+              }
+            });
+        }
+        return;
+      }
+
+      // All sources unavailable — keep transition graceful and never trap the visitor
+      setAudioError('Audio recitation could not be loaded. Continuing silently.');
+      if (!completedRef.current && phaseRef.current === 'bismillah') {
+        if (fallbackTimerRef.current !== null) window.clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = window.setTimeout(() => {
+          advanceToBrand();
+        }, 3800);
+      }
+    };
+
     const handleEnded = () => {
+      releaseAudioPlayback('opening');
       advanceToBrand();
     };
 
     const handleError = () => {
-      // Never block entry if network recitation cannot be fetched
-      if (!completedRef.current && phase === 'bismillah') {
-        fallbackTimerRef.current = window.setTimeout(() => {
-          advanceToBrand();
-        }, 4200);
-      }
+      tryNextSourceOrFallback();
     };
 
     audio.addEventListener('ended', handleEnded);
@@ -219,20 +267,27 @@ export function OpeningSequence() {
 
     // Slight tranquil delay so the calligraphy begins illuminating just as the voice opens
     const startTimer = window.setTimeout(() => {
+      claimAudioPlayback('opening', stopAudio);
       const playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
             setAudioStarted(true);
             setNeedsInteraction(false);
+            setAudioError(null);
             // Safety guard in case 'ended' never fires
             fallbackTimerRef.current = window.setTimeout(() => {
               advanceToBrand();
             }, 14000);
           })
-          .catch(() => {
-            // Browser blocked autoplay — present serene tap-to-begin-with-recitation button
-            setNeedsInteraction(true);
+          .catch((err) => {
+            releaseAudioPlayback('opening');
+            if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+              // Browser blocked autoplay — present serene tap-to-begin-with-recitation button
+              setNeedsInteraction(true);
+            } else {
+              tryNextSourceOrFallback();
+            }
           });
       }
     }, 550);
@@ -247,6 +302,7 @@ export function OpeningSequence() {
       } catch {
         // Ignore pause errors
       }
+      releaseAudioPlayback('opening');
       audioRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -262,6 +318,7 @@ export function OpeningSequence() {
   const handleTapToRecite = () => {
     const audio = audioRef.current;
     setNeedsInteraction(false);
+    setAudioError(null);
 
     if (!audio) {
       fallbackTimerRef.current = window.setTimeout(() => advanceToBrand(), 3600);
@@ -275,19 +332,41 @@ export function OpeningSequence() {
     }
 
     try {
+      clearTimers();
+      claimAudioPlayback('opening', stopAudio);
+      if (!audio.src) {
+        sourceIndexRef.current = 0;
+        audio.src = BISMILLAH_AUDIO_SOURCES[0];
+        audio.load();
+      }
       audio.currentTime = 0;
       const p = audio.play();
       if (p !== undefined) {
         p.then(() => {
           setAudioStarted(true);
+          setAudioError(null);
           fallbackTimerRef.current = window.setTimeout(() => advanceToBrand(), 14000);
         }).catch(() => {
+          setAudioError('Unable to play recitation audio. Continuing silently.');
           fallbackTimerRef.current = window.setTimeout(() => advanceToBrand(), 3800);
         });
       }
     } catch {
       fallbackTimerRef.current = window.setTimeout(() => advanceToBrand(), 3800);
     }
+  };
+
+  const handleReplayRecitation = () => {
+    if (completedRef.current) return;
+    setMuted(false);
+    if (audioRef.current) {
+      audioRef.current.muted = false;
+    }
+    setPhase('bismillah');
+    setRecitationFinished(false);
+    setNeedsInteraction(false);
+    setAudioError(null);
+    handleTapToRecite();
   };
 
   const handleToggleMute = () => {
@@ -346,23 +425,6 @@ export function OpeningSequence() {
         }}
       />
 
-      {/* Delicate slowly rotating geometric mandala ring */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 400 400"
-        className="ummah-opening-mandala pointer-events-none absolute w-[min(86vw,540px)] h-[min(86vw,540px)] opacity-[0.14]"
-      >
-        <g fill="none" stroke="#C6A45C" strokeWidth="0.65">
-          <circle cx="200" cy="200" r="184" strokeDasharray="3 7" />
-          <circle cx="200" cy="200" r="154" />
-          <rect x="91" y="91" width="218" height="218" />
-          <rect x="91" y="91" width="218" height="218" transform="rotate(45 200 200)" />
-          <rect x="115" y="115" width="170" height="170" transform="rotate(22.5 200 200)" />
-          <rect x="115" y="115" width="170" height="170" transform="rotate(67.5 200 200)" />
-          <circle cx="200" cy="200" r="118" strokeOpacity="0.55" />
-        </g>
-      </svg>
-
       {/* Atmospheric rising gold/emerald light particles */}
       <canvas
         ref={canvasRef}
@@ -370,26 +432,40 @@ export function OpeningSequence() {
         className="absolute inset-0 pointer-events-none"
       />
 
-      {/* Top minimal controls: Mute/Unmute and Skip Intro */}
+      {/* Top minimal controls: Mute/Unmute, Replay, and Skip Intro */}
       <div className="absolute top-5 left-5 right-5 sm:top-7 sm:left-8 sm:right-8 z-20 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={handleToggleMute}
-          aria-label={muted ? 'Unmute recitation' : 'Mute recitation'}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-[#E8DEC3] bg-[#04241D]/70 hover:bg-[#083B30]/85 border border-[#C6A45C]/30 hover:border-[#C6A45C]/65 transition-colors backdrop-blur-sm whitespace-nowrap shrink-0"
-        >
-          {muted ? (
-            <>
-              <VolumeX className="w-3.5 h-3.5 text-[#C6A45C]" />
-              <span>Muted</span>
-            </>
-          ) : (
-            <>
-              <Volume2 className="w-3.5 h-3.5 text-[#C6A45C]" />
-              <span>Sound On</span>
-            </>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            aria-label={muted ? 'Unmute recitation' : 'Mute recitation'}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-[#E8DEC3] bg-[#04241D]/70 hover:bg-[#083B30]/85 border border-[#C6A45C]/30 hover:border-[#C6A45C]/65 transition-colors backdrop-blur-sm whitespace-nowrap shrink-0"
+          >
+            {muted ? (
+              <>
+                <VolumeX className="w-3.5 h-3.5 text-[#C6A45C]" />
+                <span>Muted</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="w-3.5 h-3.5 text-[#C6A45C]" />
+                <span>Sound On</span>
+              </>
+            )}
+          </button>
+
+          {phase === 'bismillah' && audioStarted && (
+            <button
+              type="button"
+              onClick={handleReplayRecitation}
+              aria-label="Replay Basmala recitation"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-[#E8DEC3]/90 hover:text-[#FFF8E6] bg-[#04241D]/60 hover:bg-[#083B30]/85 border border-[#C6A45C]/25 hover:border-[#C6A45C]/60 transition-colors backdrop-blur-sm whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[#C6A45C]" />
+              <span>Replay</span>
+            </button>
           )}
-        </button>
+        </div>
 
         <button
           type="button"
@@ -406,13 +482,6 @@ export function OpeningSequence() {
         {/* Phase 1: Arabic Basmala Calligraphy */}
         {phase === 'bismillah' && (
           <div className="flex flex-col items-center gap-5 sm:gap-6">
-            {/* Ornamental subtle divider emblem */}
-            <div className="flex items-center gap-4 opacity-80">
-              <span className="h-px w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#C6A45C]/70" />
-              <EightPointStar className="w-5 h-5 text-[#C6A45C]" />
-              <span className="h-px w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#C6A45C]/70" />
-            </div>
-
             <h1
               lang="ar"
               dir="rtl"
@@ -428,6 +497,12 @@ export function OpeningSequence() {
             <p className="ummah-opening-meaning text-xs sm:text-sm text-[#C8D8D1]/85 max-w-md tracking-wide leading-relaxed">
               In the name of Allah, the Most Compassionate, the Most Merciful
             </p>
+
+            {audioError && (
+              <p className="text-xs text-[#E8D5A3]/85">
+                {audioError}
+              </p>
+            )}
 
             {/* Graceful autoplay fallback prompt (only shown if browser blocks audio) */}
             {needsInteraction && (

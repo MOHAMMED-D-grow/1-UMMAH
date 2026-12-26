@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import dns from 'node:dns';
 import express from 'express';
+import fs from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -118,6 +119,16 @@ const BISMILLAH_SOURCES = [
 
 app.get('/api/audio/bismillah', async (req, res) => {
   try {
+    if (!cachedBismillahAudio) {
+      const localPath = path.join(__dirname, 'public', 'audio', 'bismillah.mp3');
+      if (fs.existsSync(localPath)) {
+        const localBuf = fs.readFileSync(localPath);
+        if (localBuf.byteLength > 10000) {
+          cachedBismillahAudio = localBuf;
+        }
+      }
+    }
+
     if (!cachedBismillahAudio) {
       for (const sourceUrl of BISMILLAH_SOURCES) {
         try {

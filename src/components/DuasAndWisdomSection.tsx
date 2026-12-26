@@ -15,6 +15,7 @@ import {
   WISDOM_CATEGORIES,
   type WisdomAyah,
 } from '../data/duasAndWisdom';
+import { claimAudioPlayback, releaseAudioPlayback } from '../lib/audioCoordinator';
 
 export function DuasSection() {
   const { progress, updateProgress } = useUmmah();
@@ -34,6 +35,7 @@ export function DuasSection() {
       window.speechSynthesis.cancel();
     }
     setSpeakingId(null);
+    releaseAudioPlayback('duas');
   };
 
   useEffect(() => {
@@ -67,6 +69,7 @@ export function DuasSection() {
   const fallbackSpeech = (id: string, arabic: string) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       setSpeakingId(null);
+      releaseAudioPlayback('duas');
       return;
     }
     const utterance = new SpeechSynthesisUtterance(arabic);
@@ -75,8 +78,14 @@ export function DuasSection() {
     const voices = window.speechSynthesis.getVoices();
     const arVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
     if (arVoice) utterance.voice = arVoice;
-    utterance.onend = () => setSpeakingId(null);
-    utterance.onerror = () => setSpeakingId(null);
+    utterance.onend = () => {
+      setSpeakingId(null);
+      releaseAudioPlayback('duas');
+    };
+    utterance.onerror = () => {
+      setSpeakingId(null);
+      releaseAudioPlayback('duas');
+    };
     setSpeakingId(id);
     window.speechSynthesis.speak(utterance);
   };
@@ -87,6 +96,7 @@ export function DuasSection() {
       return;
     }
     stopPlayback();
+    claimAudioPlayback('duas', stopPlayback);
 
     const audio = new Audio(`/api/tts/arabic?text=${encodeURIComponent(arabic)}`);
     audioRef.current = audio;
@@ -96,6 +106,7 @@ export function DuasSection() {
       if (audioRef.current === audio) {
         audioRef.current = null;
         setSpeakingId(null);
+        releaseAudioPlayback('duas');
       }
     };
     audio.onerror = () => {

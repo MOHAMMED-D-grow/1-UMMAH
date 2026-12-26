@@ -47,6 +47,14 @@ export function NoorAISection() {
           language: preferences.preferredLanguage,
         }),
       });
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          res.status === 404
+            ? 'Noor AI requires the backend API server, which is not available on this static deployment.'
+            : `Noor AI returned an unexpected response (HTTP ${res.status}).`
+        );
+      }
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Noor AI could not respond.');

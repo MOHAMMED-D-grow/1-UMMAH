@@ -1,11 +1,11 @@
 import {
   deleteAdhaanFile,
-  loadAdhaanFile,
   loadAdhaanPrefs,
   saveAdhaanFile,
   saveAdhaanPrefs,
   type AdhaanSourceMeta,
 } from './adhaanStorage';
+import { claimAudioPlayback, releaseAudioPlayback } from './audioCoordinator';
 
 export interface AdhaanPlayerState {
   isPlaying: boolean;
@@ -21,7 +21,8 @@ export interface AdhaanPlayerState {
   hydrated: boolean;
 }
 
-const DEFAULT_ADHAAN_AUDIO_URL = '/assets/aistudio/ADHAAN_b872d701.mpeg';
+const DEFAULT_ADHAAN_AUDIO_URL = '/audio/adhaan-makkah.mp3';
+const FALLBACK_ADHAAN_AUDIO_URL = '/assets/aistudio/ADHAAN_b872d701.mpeg';
 
 const DEFAULT_ADHAAN_SOURCE: AdhaanSourceMeta = {
   type: 'url',
@@ -38,6 +39,7 @@ class AdhaanPlayerEngine {
   private listeners = new Set<Listener>();
   private state: AdhaanPlayerState;
   private hydrationPromise: Promise<void> | null = null;
+  private usedFallback = false;
 
   constructor() {
     const prefs = loadAdhaanPrefs();
@@ -119,13 +121,18 @@ class AdhaanPlayerEngine {
 
     audio.addEventListener('error', () => {
       if (!this.state.hasSource) return;
+      if (!this.usedFallback && this.state.source.url === DEFAULT_ADHAAN_AUDIO_URL) {
+        this.usedFallback = true;
+        audio.src = FALLBACK_ADHAAN_AUDIO_URL;
+        audio.load();
+        return;
+      }
+      releaseAudioPlayback('adhaan');
       this.update({
         isPlaying: false,
         isLoading: false,
         error:
-          this.state.source.type === 'url'
-            ? 'Unable to play this audio URL. Ensure it is a direct, publicly accessible MP3/audio link that allows browser playback.'
-            : 'Unable to decode this audio file. Please try a standard MP3, M4A, WAV, or OGG file.',
+          'Unable to load the Adhaan recording right now. Please check your connection and try again.',
       });
     });
 
@@ -326,6 +333,7 @@ class AdhaanPlayerEngine {
     if (!this.state.hasSource) return;
     const audio = this.ensureAudio();
     if (!audio.src) {
+      this.usedFallback = false;
       audio.src = DEFAULT_ADHAAN_AUDIO_URL;
       audio.load();
     }
@@ -333,9 +341,11 @@ class AdhaanPlayerEngine {
       audio.currentTime = 0;
       this.update({ currentTime: 0, isEnded: false });
     }
+    claimAudioPlayback('adhaan', () => this.pause());
     try {
       await audio.play();
     } catch {
+      releaseAudioPlayback('adhaan');
       this.update({
         isPlaying: false,
         isLoading: false,
@@ -348,6 +358,7 @@ class AdhaanPlayerEngine {
     if (this.audio) {
       this.audio.pause();
     }
+    releaseAudioPlayback('adhaan');
   }
 
   async togglePlay(): Promise<void> {

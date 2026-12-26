@@ -181,6 +181,11 @@ export function UmmahProvider({ children }: { children: React.ReactNode }) {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error('Could not sync profile');
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('application/json')) {
+          setSyncStatus('local');
+          return;
+        }
         const data = await res.json();
         if (data.user) {
           setPreferences((prev) => ({
