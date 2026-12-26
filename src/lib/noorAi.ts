@@ -42,13 +42,17 @@ export async function askNoorAI(
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     throw new NoorAiError(
-      'GROQ_API_KEY is not configured on the server. Please set it in environment variables.',
-      500
+      'Noor AI is not configured yet: GROQ_API_KEY is missing in server environment variables.',
+      503
     );
   }
 
+  const activeModel = process.env.GROQ_MODEL?.trim() || GROQ_MODEL;
+
   const langHint =
-    language === 'ur'
+    language === 'ar'
+      ? 'Language preference: Arabic (respond in clear, respectful Arabic with accurate Quran and Hadith citations). Remember: if the question is not about Islam, respond ONLY with the Islam-only refusal message in Arabic.'
+      : language === 'ur'
       ? 'Language preference: Urdu (keep Arabic citations accurate). Remember: if the question is not about Islam, respond ONLY with the Islam-only refusal message in Urdu.'
       : language === 'ta'
       ? 'Language preference: Tamil (keep Arabic citations accurate). Remember: if the question is not about Islam, respond ONLY with the Islam-only refusal message in Tamil.'
@@ -75,7 +79,7 @@ export async function askNoorAI(
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: GROQ_MODEL,
+        model: activeModel,
         messages,
         temperature: 0.2,
         max_tokens: 1500,
@@ -131,7 +135,7 @@ export async function askNoorAI(
       rawMsg.toLowerCase().includes('model')
     ) {
       throw new NoorAiError(
-        `Configured Groq model '${GROQ_MODEL}' is unavailable: ${rawMsg}`,
+        `Configured Groq model '${activeModel}' is unavailable: ${rawMsg}`,
         502
       );
     }

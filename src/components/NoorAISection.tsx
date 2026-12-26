@@ -51,7 +51,7 @@ export function NoorAISection() {
       if (!contentType.includes('application/json')) {
         throw new Error(
           res.status === 404
-            ? 'Noor AI requires the backend API server, which is not available on this static deployment.'
+            ? 'Noor AI endpoint (/api/noor/ask) was not found on this deployment. Please redeploy the latest version with the api/ serverless function.'
             : `Noor AI returned an unexpected response (HTTP ${res.status}).`
         );
       }
